@@ -1,0 +1,87 @@
+SOFTWARE GPU — declared configuration (set before anything runs)
+  cores 4 | warps/core 2 | lanes/warp 8 | block = 16 threads
+  memory latency 10 cycles | bandwidth 16 bytes/cycle | word 4 bytes
+  L2: 2048 words (8192 bytes), direct-mapped, line 8 words, hit 2 cycles, write-through
+
+--- trace excerpt: matadd, warp 0 of block 0 (first 30 records) ---
+ cycle core blk warp  pc state    mask      L2    instruction
+     0    0   0    0   0 FETCH    11111111        TID R0
+     1    0   0    0   0 DECODE   11111111        TID R0
+     2    0   0    0   0 EXECUTE  11111111        TID R0
+     3    0   0    0   0 UPDATE   11111111        TID R0
+     4    0   0    0   1 FETCH    11111111        U2L R1 U3
+     5    0   0    0   1 DECODE   11111111        U2L R1 U3
+     6    0   0    0   1 EXECUTE  11111111        U2L R1 U3
+     7    0   0    0   1 UPDATE   11111111        U2L R1 U3
+     8    0   0    0   2 FETCH    11111111        CMP_LT P0 R0 R1
+     9    0   0    0   2 DECODE   11111111        CMP_LT P0 R0 R1
+    10    0   0    0   2 EXECUTE  11111111        CMP_LT P0 R0 R1
+    11    0   0    0   2 UPDATE   11111111        CMP_LT P0 R0 R1
+    12    0   0    0   3 FETCH    11111111        SPLIT P0 join
+    13    0   0    0   3 DECODE   11111111        SPLIT P0 join
+    14    0   0    0   3 EXECUTE  11111111        SPLIT P0 join
+    15    0   0    0   3 UPDATE   11111111        SPLIT P0 join
+    16    0   0    0   4 FETCH    11111111        U2L R2 U0
+    17    0   0    0   4 DECODE   11111111        U2L R2 U0
+    18    0   0    0   4 EXECUTE  11111111        U2L R2 U0
+    19    0   0    0   4 UPDATE   11111111        U2L R2 U0
+    20    0   0    0   5 FETCH    11111111        IADD R2 R2 R0
+    21    0   0    0   5 DECODE   11111111        IADD R2 R2 R0
+    22    0   0    0   5 EXECUTE  11111111        IADD R2 R2 R0
+    23    0   0    0   5 UPDATE   11111111        IADD R2 R2 R0
+    24    0   0    0   6 FETCH    11111111        LOAD R5 R2
+    25    0   0    0   6 DECODE   11111111        LOAD R5 R2
+    26    0   0    0   6 REQUEST  11111111  MISS  LOAD R5 R2
+    27    0   0    0   6 WAIT     11111111  MISS  LOAD R5 R2
+    39    0   0    0   6 EXECUTE  11111111        LOAD R5 R2
+    40    0   0    0   6 UPDATE   11111111        LOAD R5 R2
+matadd (n=100)               cycles       428  math        13 ( 0.9%)  memory       545 (38.5%)  control       856 (60.5%)  bytes    1,232  FLOPs      100  FLOP/byte  0.08
+matmul (16x16x16)            cycles     6,064  math       512 ( 2.2%)  memory     5,344 (22.9%)  control    17,440 (74.9%)  bytes    3,584  FLOPs    8,192  FLOP/byte  2.29
+softmax (16 rows x 16)       cycles     4,776  math       416 ( 8.7%)  memory       736 (15.4%)  control     3,624 (75.9%)  bytes    3,072  FLOPs    1,792  FLOP/byte  0.58
+relu (n=64, divergent)       cycles       128  math         0 ( 0.0%)  memory       144 (28.1%)  control       368 (71.9%)  bytes      512  FLOPs        0  FLOP/byte  0.00
+  divergence evidence: 96 SPLIT/ELSE/JOIN records in the relu launch; partial (mixed) masks executed under: ['00001011', '00011100', '00100001', '00111010']
+
+--- transformer block, prefill (seq 16, d_model 32, d_ff 64) ---
+prefill:Q                    cycles    22,116  math     2,048 ( 2.4%)  memory    20,100 (23.2%)  control    64,576 (74.5%)  bytes   11,072  FLOPs   32,768  FLOP/byte  2.96
+prefill:K                    cycles    22,156  math     2,048 ( 2.4%)  memory    20,120 (23.2%)  control    64,576 (74.4%)  bytes   11,136  FLOPs   32,768  FLOP/byte  2.94
+prefill:V                    cycles    22,116  math     2,048 ( 2.4%)  memory    20,260 (23.3%)  control    64,576 (74.3%)  bytes   11,584  FLOPs   32,768  FLOP/byte  2.83
+prefill:attn:scores          cycles    10,872  math     1,024 ( 2.4%)  memory     9,472 (22.1%)  control    32,416 (75.5%)  bytes    5,120  FLOPs   16,384  FLOP/byte  3.20
+prefill:attn:softmax         cycles     4,680  math       416 ( 8.9%)  memory       640 (13.7%)  control     3,624 (77.4%)  bytes    2,048  FLOPs    1,792  FLOP/byte  0.88
+prefill:attn:weighted-sum    cycles    11,948  math     1,024 ( 2.2%)  memory    10,828 (23.2%)  control    34,880 (74.6%)  bytes    7,616  FLOPs   16,384  FLOP/byte  2.15
+prefill:Wo                   cycles    22,266  math     2,048 ( 2.3%)  memory    21,020 (24.0%)  control    64,576 (73.7%)  bytes   14,016  FLOPs   32,768  FLOP/byte  2.34
+prefill:residual1            cycles     1,552  math        64 ( 1.0%)  memory     2,048 (33.0%)  control     4,096 (66.0%)  bytes    4,096  FLOPs      512  FLOP/byte  0.12
+prefill:W1                   cycles    44,172  math     4,096 ( 2.3%)  memory    42,110 (24.0%)  control   129,152 (73.7%)  bytes   28,256  FLOPs   65,536  FLOP/byte  2.32
+prefill:relu                 cycles     2,030  math         0 ( 0.0%)  memory     2,216 (27.3%)  control     5,888 (72.7%)  bytes    7,936  FLOPs        0  FLOP/byte  0.00
+prefill:W2                   cycles    43,282  math     4,096 ( 2.4%)  memory    42,024 (24.7%)  control   123,968 (72.9%)  bytes   28,800  FLOPs   65,536  FLOP/byte  2.28
+prefill:residual2            cycles     1,716  math        64 ( 0.9%)  memory     2,642 (38.8%)  control     4,096 (60.2%)  bytes    6,048  FLOPs      512  FLOP/byte  0.08
+PREFILL TOTAL                cycles   208,906  math    18,976 ( 2.3%)  memory   193,480 (23.9%)  control   596,424 (73.7%)  bytes  137,728  FLOPs  297,728  FLOP/byte  2.16
+
+--- decode: prompt [3, 11, 5, 7], generate 6 tokens ---
+decode NO cache (recompute)  cycles   548,684  math    44,394 ( 2.3%)  memory   495,966 (25.6%)  control 1,399,144 (72.1%)  bytes  459,316  FLOPs  687,273  FLOP/byte  1.50
+decode WITH KV cache         cycles   219,033  math    11,658 ( 2.2%)  memory   169,379 (31.9%)  control   350,232 (65.9%)  bytes  264,996  FLOPs  164,133  FLOP/byte  0.62
+  tokens uncached: [8, 21, 10, 10, 10, 10]
+  tokens cached:   [8, 21, 10, 10, 10, 10]
+  outputs identical: True
+  cycle ratio (uncached / cached): 2.51x
+  FLOP ratio  (uncached / cached): 4.19x
+
+LESSONS THE NUMBERS TEACH (all figures from the run above)
+  * matadd: 0.08 FLOP/byte and 38.5% of its
+    core-cycles in memory states — the highest memory share on the board.
+    Elementwise work is memory-bound, full stop.
+  * matmul: 2.29 FLOP/byte, ~28x matadd.
+    Reuse is why: a loaded weight is re-read across rows (L2 hits), and an
+    activation row broadcasts across the warp's lanes.
+  * prefill vs decode: the block over 16 tokens runs at
+    2.16 FLOP/byte with memory at 23.9% of core-cycles;
+    cached decode runs at 0.62 FLOP/byte with memory at
+    31.9%. One token at a time re-streams every weight for a
+    single row of math — decode is the memory-bound end of the same code.
+  * the KV cache trades memory for recompute: identical tokens for
+    2.51x fewer cycles and 4.19x fewer FLOPs.
+    (Uncached decode's higher FLOP/byte is redundant work, not efficiency —
+    its cycle count is the tell.)
+  * honest caveat: control — fetch/decode/update and address math — is
+    the largest slice everywhere on this machine, because nothing is
+    pipelined or overlapped. Real GPUs hide most of it. The signal that
+    transfers is the math-vs-memory balance and the intensity column.

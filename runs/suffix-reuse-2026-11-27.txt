@@ -1,0 +1,31 @@
+SOFTWARE GPU — prefix/suffix KV reuse (declared config as in src.demo)
+  cores 4 | warps/core 2 | lanes/warp 8 | block = 16 threads
+  shared prefix: 8 tokens [3, 11, 5, 7, 2, 19, 13, 1]
+  branches: 3, each with its own 3-token suffix, then 4 generated tokens
+WITH reuse (1 prefill + branches) cycles   585,095  math    35,004 ( 2.3%)  memory   448,028 (29.7%)  control 1,024,164 (68.0%)  bytes  624,032  FLOPs  483,880  FLOP/byte  0.78
+NO sharing (prefill per branch) cycles   770,139  math    52,812 ( 2.3%)  memory   613,446 (27.1%)  control 1,598,438 (70.6%)  bytes  686,976  FLOPs  774,048  FLOP/byte  1.13
+
+--- per-branch generated tokens ---
+  branch 0 (suffix [8, 4, 6]): reuse [6, 6, 6, 6]  solo [6, 6, 6, 6]  identical: True
+  branch 1 (suffix [15, 0, 9]): reuse [8, 21, 8, 21]  solo [8, 21, 8, 21]  identical: True
+  branch 2 (suffix [21, 12, 17]): reuse [12, 8, 7, 7]  solo [12, 8, 7, 7]  identical: True
+  all branches identical: True
+  cycle ratio (no sharing / reuse): 1.32x
+  FLOP ratio  (no sharing / reuse): 1.60x
+  byte ratio  (no sharing / reuse): 1.10x
+
+LESSONS THE NUMBERS TEACH (all figures from the run above)
+  * the prefix is the shared cost: 3 branches paid it once
+    instead of 3 times. Reuse served every branch for
+    1.32x fewer cycles and
+    1.60x fewer FLOPs than no sharing, with
+    identical tokens — the saving is the skipped recompute, nothing else.
+  * the saving grows with the prefix's share of the sequence and with
+    the branch count; the suffix and the generated steps are never
+    shared, because they are the part that actually differs.
+  * honest caveat: branches here run one after another on one machine,
+    so later branches also inherit a warm L2. Real prefix caches share
+    the same hierarchy across requests on one accelerator — the warmth
+    is part of the mechanism, not a measurement trick — but concurrent
+    batching, eviction, and paged cache blocks are not modeled (see
+    README, Honest omissions).
